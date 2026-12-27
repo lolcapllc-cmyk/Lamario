@@ -91,8 +91,15 @@ Shader "Hidden/Lamario/Shafts"
             {
                 float2 uv = i.texcoord, px = _LamShaftTexel.zw; float d = Eye(uv), wide = lerp(0.42, 0.74, smoothstep(7.0, 70.0, d)) + 0.35 * smoothstep(1.1, 0.35, d);
                 wide *= max(1.0 / (px.y * 1080.0), 0.6); wide = min(wide, 1.4);
+                // Real glass also bends red and blue a hair apart towards the corners (lateral colour): about a pixel at the edge, none in the middle.
+                float2 e = uv - 0.5, ca = e * dot(e, e) * 4.0 * px;
                 float3 c = 0.0; float w = 0.0;
-                [unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++) { float a = exp(-(x * x + y * y) / (2.0 * wide * wide)); c += min(SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, uv + px * float2(x, y), 0).rgb, 60.0) * a; w += a; }
+                [unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++)
+                {
+                    float a = exp(-(x * x + y * y) / (2.0 * wide * wide)); float2 q = uv + px * float2(x, y);
+                    float3 s3 = float3(SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, q + ca, 0).r, SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, q, 0).g, SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, q - ca, 0).b);
+                    c += min(s3, 60.0) * a; w += a;
+                }
                 return float4(c / w, 1);
             }
             ENDHLSL

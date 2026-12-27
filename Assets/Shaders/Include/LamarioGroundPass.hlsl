@@ -490,7 +490,7 @@ void LamGround(Varyings i, out LamSurface surface)
         nn -= up * lerp(0.9, 1.7, saturate(dist * 0.016 - 0.3)) * smoothstep(260.0, 120.0, dist); ao *= lerp(1.0, saturate(0.62 + h0 * 4.0), 0.8 * smoothstep(0.0, 0.05, h0));
     }
     // Where a stem stands in the ground light hardly gets in.
-    float tight = LamMeadowFoot(p.xz); tight *= tight; tight *= tight; ao *= lerp(1.0, 0.48, tight); color *= lerp(1.0, 0.78, tight * tight);
+    float tight = LamMeadowFoot(p.xz); tight *= tight; tight *= tight; ao *= lerp(1.0, 0.70, tight); color *= lerp(1.0, 0.90, tight * tight);      // a hint only: the screen-space shade now gives the real contact, and a painted dark disc round each trunk read as a black collar
     float3 n = float3(N.x + nn.x, N.y, N.z + nn.y);
     n = normalize(lerp(normalize(n), rockN, rock));
     float2 rings = puddle > 0.05 && _LamarioWeatherRain > 0.02 ? LamPuddleRings(p.xz, _LamarioWeatherRain, _Time.y) : 0.0;

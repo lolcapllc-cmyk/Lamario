@@ -92,8 +92,30 @@ public static class LamarioCapture
         return string.Format(CultureInfo.InvariantCulture, "  main {0:F1} render {1:F1} card {2:F1} ms, {3:F1} M triangles, {4:F0} draws", metered[0] / n * 1e-6, metered[1] / n * 1e-6, metered[2] / n * 1e-6, metered[3] / n * 1e-6, metered[4] / n) + more;
     }
 
+    const string MenuArgs = "LamarioCapture.MenuArgs";
+
+    /// <summary>
+    /// Photographs six places picked at random over the whole map (no water, nothing in the way), at eye height with a level
+    /// horizon, from inside the editor. The pictures go to Captures/Random_date_time, which opens when it is done.
+    /// </summary>
+    [MenuItem("Tools/Lamario/Capture 6 Random Spots")]
+    static void RandomSpots()
+    {
+        if (EditorApplication.isPlaying) { Debug.LogWarning("LAMARIO: stop Play mode first, then capture random spots"); return; }
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        int seed = (int)(DateTime.Now.Ticks % 1000003L);
+        string dir = Path.GetFullPath("Captures/Random_" + DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+        SessionState.SetString(MenuArgs, "-captureOut=" + dir + "|-captureShots=none|-captureTour=walk:6:" + seed + "|-captureSize=1920x1080|-captureSettle=150");
+        Run();
+    }
+
     static string Arg(string name, string fallback)
     {
+        foreach (var pair in SessionState.GetString(MenuArgs, "").Split('|'))
+        {
+            int eq = pair.IndexOf('=');
+            if (eq > 0 && pair.Substring(0, eq) == name) return pair.Substring(eq + 1);
+        }
         var args = Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) return args[i + 1];
         return fallback;
@@ -114,7 +136,19 @@ public static class LamarioCapture
     {
         SessionState.SetBool(Active, false);
         EditorApplication.update -= Tick;
-        File.WriteAllText(Path.Combine(Arg("-captureOut", "Logs/Capture"), "report.txt"), log.ToString());
+        string dir = Arg("-captureOut", "Logs/Capture");
+        File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString());
+        if (SessionState.GetString(MenuArgs, "") != "")
+        {
+            // Started from the menu: back to the editor, not out of it.
+            SessionState.EraseString(MenuArgs);
+            if (cam != null) cam.targetTexture = null;
+            phase = Phase.Boot; index = 0; queue = null;
+            EditorApplication.ExitPlaymode();
+            Debug.Log("LAMARIO: random spots saved to " + dir);
+            EditorUtility.RevealInFinder(Path.Combine(dir, "report.txt"));
+            return;
+        }
         EditorApplication.Exit(code);
     }
 
@@ -215,7 +249,7 @@ public static class LamarioCapture
                     float x = Range(-700f, 700f), z = Range(-700f, 700f), turn = Range(0f, 6.283f);
                     if (Waterways.Edge(x, z) < 1f || HillTerrain.SurfaceAt(x, z) < HillTerrain.SeaLevel + 1f) continue;
                     if (Physics.CheckSphere(new Vector3(x, HillTerrain.SurfaceAt(x, z) + 1.7f, z), 0.8f)) continue;
-                    queue.Add(new Shot("4walk_" + bits[bits.Length - 1] + "_" + count.ToString("00"), x, z, 1.62f, x + Mathf.Cos(turn) * 12f, z + Mathf.Sin(turn) * 12f, 1.0f));
+                    queue.Add(new Shot("4walk_" + bits[bits.Length - 1] + "_" + count.ToString("00"), x, z, 1.62f, x + Mathf.Cos(turn) * 12f, z + Mathf.Sin(turn) * 12f, 1.25f) { fov = 48f });      // a phone camera's view, horizon nearly level
                     count--;
                 }
         }

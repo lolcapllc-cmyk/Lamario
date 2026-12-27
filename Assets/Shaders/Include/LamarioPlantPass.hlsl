@@ -174,8 +174,8 @@ void LamForward(Varyings i, bool front : SV_IsFrontFace, out float4 color : SV_T
         float foot = saturate(1.0 - above / (0.22 + 0.30 * LamNoise(p.xz * 9.0 + p.y * 5.0)));
         // Some scans have no picture at the very foot, only black: soil covers that completely.
         foot = max(foot * 0.75, saturate(1.2 - above * 0.8) * smoothstep(0.030, 0.008, dot(c, float3(0.3, 0.55, 0.15))));
-        c = lerp(c, float3(0.088, 0.064, 0.038) * lerp(0.6, 1.3, LamNoise(p.xz * 40.0 + p.y * 31.0)), foot);
-        ao = lerp(ao, max(ao, 0.6) * 0.75, foot);
+        c = lerp(c, float3(0.135, 0.100, 0.066) * lerp(0.7, 1.25, LamNoise(p.xz * 40.0 + p.y * 31.0)) * clamp(dot(c, float3(0.3, 0.55, 0.15)) * 6.0, 0.6, 1.4), foot * 0.85);
+        ao = lerp(ao, max(ao, 0.7) * 0.85, foot);      // no black collar: soil of the litter's colour, lit like the ground beside it
         // Roots spread, so no part of the foot faces the ground.
         float low = saturate(1.6 - above);
         n = normalize(float3(n.x, lerp(n.y, max(n.y, 0.12), low), n.z));

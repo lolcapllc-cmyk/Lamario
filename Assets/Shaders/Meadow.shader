@@ -114,7 +114,7 @@ Shader "Lamario/Meadow"
             o.color = col;
             // ---- light, worked out here and not per pixel: a blade is a pixel wide
             float deep = saturate((p.y - foot.y) / max(tall * 0.75, 0.04));
-            o.light.y = lerp(lerp(0.22, 0.52, melt), lerp(1.0, 0.88, melt), deep * (0.45 + 0.55 * deep)) * lerp(1.0, lerp(0.58, 1.16, smoothstep(0.28, 0.62, tuft)), 0.35 + 0.65 * melt) * lerp(1.0, 0.62, LamWorldMap(xz).r); if (dist < 60.0) { float by = LamMeadowFoot(xz); by *= by; o.light.y *= lerp(1.0, 0.42, by * by); }
+            o.light.y = lerp(lerp(0.22, 0.52, melt), lerp(1.0, 0.88, melt), deep * (0.45 + 0.55 * deep)) * lerp(1.0, lerp(0.58, 1.16, smoothstep(0.28, 0.62, tuft)), 0.35 + 0.65 * melt) * lerp(1.0, 0.62, LamWorldMap(xz).r); if (dist < 60.0) { float by = LamMeadowFoot(xz); by *= by; o.light.y *= lerp(1.0, 0.62, by * by); }
             float sun = 1.0;
             #if !defined(LAM_CASTER)
             float4 sc = TransformWorldToShadowCoord(p + float3(0, 0.05, 0));

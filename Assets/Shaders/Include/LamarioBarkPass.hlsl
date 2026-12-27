@@ -244,7 +244,9 @@ float4 LamForward(Varyings i) : SV_Target
     }
     // Rain splashes soil up the foot.
     float foot = saturate(1.0 - y / (0.16 + 0.30 * LamNoise(p.xz * 9.0 + p.y * 5.0)));
-    c = lerp(c, float3(0.088, 0.064, 0.038) * lerp(0.6, 1.3, LamNoise(p.xz * 40.0 + p.y * 31.0)), foot * 0.75);
+    // Soil the colour of the litter around it, not a flat near-black, and the bark's own grain still shows through: a uniform dark band
+    // round every foot was the most obvious sign of a rendered picture (black collars).
+    c = lerp(c, float3(0.135, 0.100, 0.066) * lerp(0.7, 1.25, LamNoise(p.xz * 40.0 + p.y * 31.0)) * clamp(dot(c, float3(0.3, 0.55, 0.15)) * 6.0, 0.6, 1.4), foot * 0.6);
     if (lies > 0.5) { float soil = smoothstep(0.62, 0.30, i.tree.y + (n1 - 0.5) * 0.3); c = lerp(c, float3(0.085, 0.060, 0.037) * lerp(0.5, 1.5, LamNoise(p.xz * 23.0 + p.y * 19.0)) * lerp(0.6, 1.4, LamNoise(p.xz * 170.0 + p.y * 140.0)) * clamp(dot(c, float3(0.3, 0.55, 0.15)) * 9.0, 0.45, 1.5) * lerp(0.7, 1.2, n1), soil * 0.75); }
     float low = saturate(1.6 - y);
     N = normalize(float3(N.x, lerp(N.y, max(N.y, 0.12), low), N.z));
@@ -271,7 +273,7 @@ float4 LamForward(Varyings i) : SV_Target
     s.canopy = world.r * saturate(1.15 - y * 0.09);
     s.crevice = 0.5 * w;
     s.smoothness = LamStableSmoothness(saturate(smoothness), n);
-    s.occlusion = max(saturate(ao) * lerp(1.0, 0.78, world.r * saturate(1.0 - y * 0.12)), 0.35 * low) * lerp(0.55, 1.0, saturate(y * 2.4));      // it stands in the ground, where light hardly gets in
+    s.occlusion = max(saturate(ao) * lerp(1.0, 0.78, world.r * saturate(1.0 - y * 0.12)), 0.35 * low) * lerp(0.72, 1.0, saturate(y * 2.4));      // it stands in the ground, where less light gets in (screen-space shade adds the contact)
     s.through = 0.0;
     float3 lit = LamShade(s, p, i.positionCS);
     // The water itself: a smooth skin over the ridges, thicker than the grain below it, that mirrors the sky wherever it is wet.

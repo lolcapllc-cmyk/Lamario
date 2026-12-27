@@ -83,10 +83,11 @@ public class HillScatter : MonoBehaviour
             if (layer == null || layer.plants == null || layer.plants.Length == 0) return;
             if (Application.isPlaying)
             {
-                // Seen until it is about eight pixels tall on a 1080p screen, then it eases out (LamPlace in LamarioCommon.hlsl).
+                // Seen until it is about five pixels tall on a 1080p screen, then it eases out (LamPlace in LamarioCommon.hlsl). Rocks, logs
+                // and shrubs used to stop at 170 m, which left the far hills bare and smooth, as if painted.
                 float tall = 0f;
                 foreach (var plant in layer.plants) if (Usable(plant)) { var size = BoxOf(plant).size; tall = Mathf.Max(tall, Mathf.Max(size.y, Mathf.Min(size.x, size.z))); }
-                layer.drawDistance = Mathf.Clamp(tall * layer.maxScale * 935f / 8f, 40f, 170f);
+                layer.drawDistance = Mathf.Clamp(tall * layer.maxScale * 935f / 5f, 40f, 280f);
             }
             farthest = Mathf.Max(farthest, layer.drawDistance);
         }
