@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MeadowGround
+  m_Shader: {fileID: 4800000, guid: dca2e1c42ca332e46b3e5e219d220b1a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Litter_CH:
+        m_Texture: {fileID: 2800000, guid: c0f53a7a26bdf454ebe9f69740f15a19, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Litter_NOS:
+        m_Texture: {fileID: 2800000, guid: 754ad8df8d54394479684f5cff693c9c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Moss_CH:
+        m_Texture: {fileID: 2800000, guid: 5df22e8233892e045a08969987bc1766, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Moss_NOS:
+        m_Texture: {fileID: 2800000, guid: 49ec3f55633f50d46a7d5c65ea27a0ba, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mud_CH:
+        m_Texture: {fileID: 2800000, guid: fab49840b684a9f4bbf2dbc643121dc7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mud_NOS:
+        m_Texture: {fileID: 2800000, guid: a815701bc4039b74c8a12ec27c6ce46f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Pebbles_CH:
+        m_Texture: {fileID: 2800000, guid: 833f50206efa4eb49b962146480fa423, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Pebbles_NOS:
+        m_Texture: {fileID: 2800000, guid: 68f8b9c800aab434bae1e5f6b8e89bb8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Rock_CH:
+        m_Texture: {fileID: 2800000, guid: 6ed4a23e52f2f0642af56f1d8fbd0254, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Rock_NOS:
+        m_Texture: {fileID: 2800000, guid: fffb736aca8bdb2448655cd59147ac74, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Scree_CH:
+        m_Texture: {fileID: 2800000, guid: 25edf3979645fdd4faa066e24b41fa15, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Scree_NOS:
+        m_Texture: {fileID: 2800000, guid: e2d10bfd26d1d404c80819ada01e5f8a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Turf_CH:
+        m_Texture: {fileID: 2800000, guid: e3678ecd0f5783340b8d7a8803c064f0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Turf_NOS:
+        m_Texture: {fileID: 2800000, guid: 386595de60bfa114b9b5ae48464b2882, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BedDepth: 0
+    - _BedScale: 0.42
+    - _CliffFull: 0.14
+    - _CliffScale: 0.12
+    - _CliffStart: 0.035
+    - _DrySmoothness: 0.06
+    - _LandScale: 0.08
+    - _NormalStrength: 1
+    - _WetSmoothness: 0.48
+    m_Colors:
+    - _DeepBedColor: {r: 0.13, g: 0.12, b: 0.09, a: 1}
+    - _Rock: {r: 0.3, g: 0.42, b: 0.14, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

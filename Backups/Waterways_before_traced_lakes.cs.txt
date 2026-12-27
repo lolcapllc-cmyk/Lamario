@@ -1,0 +1,492 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The whole water system: five lakes, four spring pools and seven rivers, all connected.
+// Every river starts at a spring pool or a lake and ends in a lake or joins another river.
+// The three big lakes sit in natural basins of HillTerrain (their outlines were traced by flooding the land up to the
+// water level), so there are no cliff walls around them. River routes follow the low ground, so water always runs downhill.
+// The terrain, grass, forest and woodland scatter all ask this class where water is.
+// Edit the Lakes and Make() tables to change the layout, then run Tools > Forest > Add River And Fix Overlaps.
+public static class Waterways
+{
+    public class Lake
+    {
+        public string name;
+        public Vector2 centre;
+        public float radius, wobble, level;   // radius = the largest distance from the centre to the shore
+        public float[] ring;                  // optional baked outline: shore radius every 360/ring.Length degrees, starting at angle 0
+
+        // Radius of the shore in the direction of angle a (radians).
+        public float Radius(float a)
+        {
+            if (ring != null)
+            {
+                float t = Mathf.Repeat(a, 6.2831853f) / 6.2831853f * ring.Length;
+                int i = Mathf.FloorToInt(t);
+                float f = t - i;
+                return Mathf.Lerp(ring[i % ring.Length], ring[(i + 1) % ring.Length], f);
+            }
+            return radius * (1f + 0.18f * Mathf.Sin(3f * a + wobble) + 0.10f * Mathf.Sin(5f * a + 2f * wobble));
+        }
+
+        // Distance to the shore: negative in the water.
+        public float Edge(float x, float z)
+        {
+            float dx = x - centre.x, dz = z - centre.y;
+            return Mathf.Sqrt(dx * dx + dz * dz) - Radius(Mathf.Atan2(dz, dx));
+        }
+    }
+
+    public class River
+    {
+        public string name;
+        public Vector3[] path;   // x, water level, z
+        public float[] half;     // half width at each point
+    }
+
+    const float Reach = 45f;     // banks never extend further than this from the water
+    const float Cell = 32f;
+    const float None = float.NaN;
+
+    // Water levels of the lakes and spring pools.
+    const float EastLevel = -11.6f, NorthLevel = -35.2f, SouthLevel = -36.2f, MeadowLevel = -0.4f;
+    const float MainSpringLevel = 17.19f, BrookSpringLevel = 14.22f, WesternSpringLevel = -34.68f, NorthSpringLevel = -19.36f;
+
+    static Lake L(string name, float x, float z, float radius, float wobble, float level)
+    {
+        return new Lake { name = name, centre = new Vector2(x, z), radius = radius, wobble = wobble, level = level };
+    }
+
+    static Lake Baked(string name, float x, float z, float level, float[] ring)
+    {
+        float max = 0f;
+        foreach (float r in ring) max = Mathf.Max(max, r);
+        return new Lake { name = name, centre = new Vector2(x, z), radius = max, wobble = 0f, level = level, ring = ring };
+    }
+
+    // Shore outlines traced from the terrain: where the land reaches the water level, 96 directions around each lake.
+    static readonly float[] EastRing = { 49.9f, 45.6f, 43.0f, 41.3f, 40.3f, 39.7f, 39.3f, 39.1f, 39.3f, 39.8f, 40.5f, 41.5f, 42.7f, 44.2f, 45.7f, 47.4f, 48.9f, 50.4f, 51.6f, 52.7f, 53.6f, 54.3f, 54.7f, 54.8f, 54.7f, 54.4f, 53.9f, 53.4f, 52.8f, 52.3f, 52.1f, 52.2f, 52.6f, 53.3f, 54.4f, 55.5f, 56.7f, 57.7f, 58.4f, 58.8f, 58.9f, 58.7f, 58.4f, 58.0f, 57.8f, 57.9f, 58.3f, 59.3f, 61.0f, 63.1f, 65.4f, 67.9f, 70.3f, 72.5f, 74.6f, 76.6f, 78.3f, 79.7f, 80.9f, 81.6f, 81.8f, 81.1f, 79.7f, 77.3f, 74.3f, 70.8f, 67.4f, 64.4f, 61.8f, 59.8f, 58.3f, 57.2f, 56.5f, 56.1f, 56.3f, 56.9f, 58.1f, 59.8f, 62.0f, 64.6f, 67.6f, 70.8f, 74.0f, 77.2f, 80.2f, 83.1f, 85.8f, 88.4f, 90.4f, 91.1f, 89.7f, 86.0f, 79.9f, 71.9f, 63.6f, 56.1f };
+    static readonly float[] NorthRing = { 82.3f, 81.8f, 81.8f, 82.5f, 83.8f, 85.7f, 87.7f, 89.7f, 91.6f, 93.2f, 94.5f, 95.4f, 95.9f, 98.0f, 102.0f, 108.1f, 116.4f, 127.3f, 136.9f, 145.5f, 153.1f, 159.7f, 165.0f, 166.3f, 162.8f, 154.4f, 144.8f, 134.1f, 131.3f, 136.9f, 151.0f, 165.5f, 180.5f, 191.2f, 194.0f, 188.7f, 179.3f, 165.9f, 149.4f, 136.9f, 128.5f, 124.4f, 124.6f, 128.5f, 132.5f, 136.5f, 139.9f, 142.4f, 143.6f, 143.1f, 140.5f, 136.0f, 129.9f, 122.8f, 115.6f, 108.8f, 103.0f, 98.2f, 94.2f, 91.2f, 91.8f, 95.6f, 102.5f, 110.5f, 119.4f, 123.1f, 122.3f, 116.9f, 110.4f, 102.9f, 97.4f, 93.9f, 92.3f, 91.2f, 90.6f, 90.2f, 89.9f, 89.5f, 89.0f, 88.3f, 87.6f, 87.3f, 87.3f, 87.6f, 88.2f, 88.7f, 88.8f, 88.6f, 88.0f, 87.1f, 86.3f, 85.5f, 84.9f, 84.3f, 83.7f, 83.0f };
+    static readonly float[] SouthRing = { 89.3f, 93.0f, 99.1f, 107.4f, 117.4f, 126.1f, 132.6f, 136.7f, 138.3f, 137.7f, 137.1f, 137.1f, 137.6f, 138.6f, 139.6f, 139.9f, 138.9f, 136.3f, 130.8f, 122.1f, 110.2f, 95.6f, 79.9f, 65.8f, 54.7f, 47.0f, 42.6f, 41.1f, 40.9f, 41.4f, 42.5f, 44.0f, 45.7f, 47.5f, 49.5f, 51.4f, 53.4f, 55.4f, 57.6f, 60.3f, 63.8f, 68.5f, 74.0f, 79.9f, 85.6f, 90.4f, 93.5f, 95.0f, 95.4f, 94.9f, 93.9f, 93.1f, 92.1f, 91.1f, 89.8f, 88.3f, 86.4f, 84.4f, 82.5f, 80.7f, 79.3f, 78.3f, 77.3f, 76.4f, 75.5f, 74.6f, 73.8f, 73.4f, 73.1f, 73.1f, 73.1f, 73.1f, 73.1f, 73.1f, 73.3f, 73.8f, 74.8f, 76.6f, 79.0f, 81.9f, 85.3f, 88.9f, 92.3f, 95.1f, 97.0f, 97.7f, 97.6f, 96.7f, 95.3f, 94.0f, 92.8f, 91.8f, 90.7f, 89.6f, 88.6f, 88.0f };
+
+    public static readonly Lake[] Lakes =
+    {
+        L("Meadow Lake", 5f, 108f, 44f, 1f, MeadowLevel),
+        L("Meadow Pond", 24f, 24f, 9f, 2f, MeadowLevel),
+        Baked("East Lake", 273f, 66f, EastLevel, EastRing),
+        Baked("North Lake", 342f, 388f, NorthLevel, NorthRing),
+        Baked("South Lake", -195f, -271f, SouthLevel, SouthRing),
+        // Small round spring pools where the rivers begin.
+        L("Main Spring", -190f, 112f, 3.6f, 1.0f, MainSpringLevel),
+        L("Brook Spring", -99f, 168f, 3.0f, 2.0f, BrookSpringLevel),
+        L("Western Spring", -451f, -316f, 3.4f, 0.5f, WesternSpringLevel),
+        L("North Spring", 117f, 258f, 3.2f, 2.7f, NorthSpringLevel)
+    };
+
+    // x, z, fixed water level (None = follow the land downhill)
+    static Vector3 P(float x, float z, float level = None) { return new Vector3(x, level, z); }
+
+    static River[] rivers;
+    static Dictionary<long, List<Vector2Int>> grid;   // river index, segment index
+    static Dictionary<long, List<int>> lakeGrid;
+
+    public static River[] Rivers { get { if (rivers == null) Make(); return rivers; } }
+
+    static long Key(int x, int z) { unchecked { return ((long)x << 32) | (uint)z; } }
+
+    // The point of a finished river closest to x, z, so a tributary can join exactly.
+    static Vector3 Near(River river, float x, float z)
+    {
+        float best = float.MaxValue;
+        Vector3 found = river.path[0];
+        foreach (var p in river.path)
+        {
+            float d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+            if (d < best) { best = d; found = p; }
+        }
+        return new Vector3(found.x, None, found.z);
+    }
+
+    // Through the control points c (a smooth curve), then wind it a little from side to side and vary the width.
+    // A river starts as a thin trickle (a spring) and widens as it goes.
+    static River Build(string name, float startHalf, float endHalf, float startLevel, float endLevel,
+                       Lake startLake, Lake endLake, params Vector3[] c)
+    {
+        int seed = 17;
+        foreach (char ch in name) seed = seed * 31 + ch;
+        float phase = (seed & 1023) / 1023f * 6.2832f;
+        float noiseOffset = ((seed >> 10) & 255) * 1.7f;
+
+        var points = new List<Vector2>();
+        var fixedLevel = new List<float>();
+        for (int i = 0; i < c.Length - 1; i++)
+        {
+            Vector3 a = c[Mathf.Max(i - 1, 0)], b = c[i], n1 = c[i + 1], d = c[Mathf.Min(i + 2, c.Length - 1)];
+            var p0 = new Vector2(a.x, a.z);
+            var p1 = new Vector2(b.x, b.z);
+            var p2 = new Vector2(n1.x, n1.z);
+            var p3 = new Vector2(d.x, d.z);
+            int n = Mathf.Max(1, Mathf.FloorToInt(Vector2.Distance(p1, p2) / 3f));
+            for (int k = 0; k < n; k++)
+            {
+                float t = k / (float)n;
+                points.Add(0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t * t + (3f * p1 - p0 - 3f * p2 + p3) * t * t * t));
+                bool held = !float.IsNaN(b.y) && (k == 0 || !float.IsNaN(n1.y));
+                fixedLevel.Add(held ? b.y : None);
+            }
+        }
+        points.Add(new Vector2(c[c.Length - 1].x, c[c.Length - 1].z));
+        fixedLevel.Add(endLevel);
+        if (!float.IsNaN(startLevel)) fixedLevel[0] = startLevel;
+        int count = points.Count;
+
+        // Winding: shift every point sideways by a few waves plus slow noise. The ends stay where they are.
+        var along = new float[count];
+        for (int i = 1; i < count; i++) along[i] = along[i - 1] + Vector2.Distance(points[i], points[i - 1]);
+        float total = Mathf.Max(along[count - 1], 1f);
+        float avgHalf = 0.5f * (startHalf + endHalf);
+        float amplitude = 1f + 0.8f * avgHalf;
+        float wave = 45f + 16f * avgHalf;   // long gentle bends, so wide rivers never fold over themselves
+        var moved = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 dir = points[Mathf.Min(i + 1, count - 1)] - points[Mathf.Max(i - 1, 0)];
+            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector2.right;
+            var side = new Vector2(-dir.y, dir.x);
+            float env = Mathf.Clamp01(Mathf.Min(along[i], total - along[i]) / (wave * 0.8f));
+            env = env * env * (3f - 2f * env);
+            // Calmer near the meadow, where the camera is.
+            float far = Mathf.Max(Mathf.Abs(points[i].x), Mathf.Abs(points[i].y));
+            float calm = Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0f, 1f, (far - 30f) / 130f));
+            float swing = Mathf.Sin(along[i] / wave * 6.2832f + phase) + 0.2f * Mathf.Sin(along[i] / (wave * 0.55f) * 6.2832f + phase * 1.7f);
+            float drift = Mathf.PerlinNoise(along[i] / 110f + noiseOffset, 0.37f) * 2f - 1f;
+            moved[i] = points[i] + side * ((swing * amplitude + drift * amplitude * 0.5f) * env * calm);
+        }
+        for (int i = 0; i < count; i++) points[i] = moved[i];
+
+        // Keep river level matched to any source/destination lake past its shore rim so lakes never overhang a drop.
+        for (int i = 0; i < count; i++)
+        {
+            if (startLake != null && !float.IsNaN(startLevel) && startLake.Edge(points[i].x, points[i].y) < 2.5f)
+                fixedLevel[i] = startLevel;
+            if (endLake != null && !float.IsNaN(endLevel) && endLake.Edge(points[i].x, points[i].y) < 2.5f)
+                fixedLevel[i] = endLevel;
+        }
+
+        // Water only runs downhill: fit a falling line to the land between the fixed levels.
+        var level = fixedLevel.ToArray();
+        for (int i = 0; i < count;)
+        {
+            if (!float.IsNaN(level[i])) { i++; continue; }
+            int j = i;
+            while (j < count && float.IsNaN(level[j])) j++;
+            if (j >= count)
+            {
+                level[count - 1] = HillTerrain.BaseHeightAt(points[count - 1].x, points[count - 1].y) - 0.8f;
+                j = count - 1;
+            }
+            var target = new float[j - i];
+            var blocks = new List<Vector2>();   // mean, size
+            for (int k = 0; k < target.Length; k++)
+            {
+                target[k] = HillTerrain.BaseHeightAt(points[i + k].x, points[i + k].y) - 0.8f;
+                blocks.Add(new Vector2(target[k], 1f));
+                while (blocks.Count > 1 && blocks[blocks.Count - 2].x < blocks[blocks.Count - 1].x)
+                {
+                    Vector2 last = blocks[blocks.Count - 1], prev = blocks[blocks.Count - 2];
+                    blocks.RemoveRange(blocks.Count - 2, 2);
+                    float size = last.y + prev.y;
+                    blocks.Add(new Vector2((last.x * last.y + prev.x * prev.y) / size, size));
+                }
+            }
+            float high = i > 0 ? level[i - 1] : float.MaxValue, low = level[j];
+            float lowest = float.MaxValue;
+            int at = 0;
+            foreach (var block in blocks)
+                for (int k = 0; k < (int)block.y; k++, at++)
+                {
+                    lowest = Mathf.Min(lowest, target[at]);
+                    level[i + at] = Mathf.Min(high, Mathf.Max(low, 0.35f * block.x + 0.65f * lowest));
+                }
+            Smooth(level, points, i, j);
+            i = j;
+        }
+
+        var river = new River { name = name, path = new Vector3[count], half = new float[count] };
+        for (int i = 0; i < count; i++)
+        {
+            float t = i / (count - 1f);
+            // Wide and narrow stretches along the way (gentle); minimum 1.0 m half-width so 1 m terrain never bridges across.
+            float variety = 0.8f + 0.45f * Mathf.PerlinNoise(along[i] / 70f + noiseOffset + 40f, 3.1f);
+            float grown = Mathf.Lerp(startHalf, endHalf, Mathf.Pow(t, 0.75f)) * variety;
+            float trickle = Mathf.Lerp(1.0f, 1.4f, Mathf.SmoothStep(0f, 1f, along[i] / 30f));
+            river.path[i] = new Vector3(points[i].x, level[i], points[i].y);
+            river.half[i] = Mathf.Max(trickle, grown);
+        }
+        return river;
+    }
+
+    // Evens out the falling water level so it slopes gently instead of dropping in cliffs, while keeping it
+    // running downhill, never far above the land, and tied to the fixed levels at both ends.
+    static void Smooth(float[] level, List<Vector2> points, int i, int j)
+    {
+        int n = j - i;
+        if (n < 3) return;
+        float high = i > 0 ? level[i - 1] : float.MaxValue, low = level[j];
+        var cap = new float[n];
+        var ds = new float[n];
+        for (int k = 0; k < n; k++)
+        {
+            cap[k] = HillTerrain.BaseHeightAt(points[i + k].x, points[i + k].y) + 0.25f;
+            ds[k] = (i + k) > 0 ? Vector2.Distance(points[i + k], points[i + k - 1]) : 3f;
+        }
+        var next = new float[n];
+        for (int pass = 0; pass < 14; pass++)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                float sum = 0f;
+                for (int w = -4; w <= 4; w++)
+                {
+                    int idx = i + k + w;
+                    sum += idx < i ? (i > 0 ? level[i - 1] : level[i]) : idx >= j ? level[j] : level[idx];
+                }
+                next[k] = sum / 9f;
+            }
+            float run = high;
+            for (int k = 0; k < n; k++)
+            {
+                float slopeCap = k < 2 ? 0.18f : 0.65f;
+                float v = Mathf.Min(run, Mathf.Min(next[k], cap[k]));
+                if (high < float.MaxValue * 0.5f) v = Mathf.Max(v, run - ds[k] * slopeCap);
+                v = Mathf.Max(low, v);
+                level[i + k] = v;
+                run = v;
+            }
+        }
+    }
+
+    static Lake FindLake(string name)
+    {
+        foreach (var lake in Lakes)
+            if (lake.name == name) return lake;
+        return null;
+    }
+
+    static void Make()
+    {
+        var all = new List<River>();
+
+        // The river through the meadow, in front of the camera: from the Main Spring in the western hills to East Lake.
+        var main = Build("Main River", 1.0f, 12f, MainSpringLevel, EastLevel, FindLake("Main Spring"), FindLake("East Lake"),
+            P(-190, 112), P(-150, 92), P(-120, 70), P(-75, 25), P(-48, 4, -.4f), P(-28, -5, -.4f), P(-12, 0, -.4f),
+            P(2, -5, -.4f), P(16, 1, -.4f), P(30, -2, -.4f), P(48, 6, -.4f), P(75, 20, -.4f), P(115, 28), P(160, 40),
+            P(200, 50), P(235, 58, EastLevel), P(252, 62, EastLevel));
+        all.Add(main);
+
+        // Meadow Lake drains into the main river.
+        all.Add(Build("Lake Outlet", 3.5f, 4.5f, MeadowLevel, MeadowLevel, FindLake("Meadow Lake"), null,
+            P(30, 92), P(50, 62), P(66, 30), Near(main, 75, 20)));
+
+        // The main river splits: one arm runs south to South Lake (holds MeadowLevel past Main River's bank).
+        all.Add(Build("South Fork", 3.5f, 6f, MeadowLevel, SouthLevel, null, FindLake("South Lake"),
+            Near(main, -48, 4), P(-51, -8, MeadowLevel), P(-56, -18), P(-67, -31), P(-79, -43), P(-91, -55), P(-103, -68),
+            P(-115, -80), P(-127, -92), P(-138, -106), P(-149, -119), P(-160, -132), P(-168, -147),
+            P(-171, -164, SouthLevel), P(-172, -181, SouthLevel)));
+
+        // A brook from the hills feeds Meadow Lake.
+        all.Add(Build("Meadow Brook", 1.0f, 3.5f, BrookSpringLevel, MeadowLevel, FindLake("Brook Spring"), FindLake("Meadow Lake"),
+            P(-100, 170, BrookSpringLevel), P(-82, 170), P(-64, 170), P(-46, 170), P(-28, 168), P(-13, 159, MeadowLevel), P(0, 146, MeadowLevel), P(7, 130, MeadowLevel)));
+
+        // East Lake spills over its lowest rim and runs north into North Lake.
+        all.Add(Build("Great River", 4f, 9f, EastLevel, NorthLevel, FindLake("East Lake"), FindLake("North Lake"),
+            P(272, 112, EastLevel), P(272, 129), P(272, 146), P(272, 163), P(272, 180), P(272, 196), P(273, 213), P(276, 229),
+            P(282, 245), P(290, 260, NorthLevel), P(294, 276, NorthLevel), P(296, 293, NorthLevel)));
+
+        // A river from the far west spring into South Lake.
+        all.Add(Build("Western River", 1.0f, 6f, WesternSpringLevel, SouthLevel, FindLake("Western Spring"), FindLake("South Lake"),
+            P(-448, -316, WesternSpringLevel), P(-433, -310), P(-417, -306), P(-401, -304), P(-385, -301), P(-370, -294), P(-357, -284),
+            P(-345, -274), P(-331, -264), P(-316, -259), P(-300, -257, SouthLevel), P(-284, -256, SouthLevel), P(-268, -256, SouthLevel)));
+
+        // A brook from the north spring into North Lake.
+        all.Add(Build("North Brook", 1.0f, 5f, NorthSpringLevel, NorthLevel, FindLake("North Spring"), FindLake("North Lake"),
+            P(116, 260, NorthSpringLevel), P(132, 259), P(147, 264), P(161, 272), P(175, 279), P(189, 288), P(202, 297), P(215, 306),
+            P(230, 312), P(246, 314), P(262, 317), P(277, 323, NorthLevel), P(290, 333, NorthLevel)));
+
+        var cells = new Dictionary<long, List<Vector2Int>>();
+        for (int r = 0; r < all.Count; r++)
+            for (int i = 0; i < all[r].path.Length - 1; i++)
+            {
+                Vector3 a = all[r].path[i], b = all[r].path[i + 1];
+                float grow = Reach + Mathf.Max(all[r].half[i], all[r].half[i + 1]) + 1f;
+                for (int x = Mathf.FloorToInt((Mathf.Min(a.x, b.x) - grow) / Cell); x <= Mathf.FloorToInt((Mathf.Max(a.x, b.x) + grow) / Cell); x++)
+                    for (int z = Mathf.FloorToInt((Mathf.Min(a.z, b.z) - grow) / Cell); z <= Mathf.FloorToInt((Mathf.Max(a.z, b.z) + grow) / Cell); z++)
+                    {
+                        long key = Key(x, z);
+                        if (!cells.TryGetValue(key, out var list)) cells[key] = list = new List<Vector2Int>();
+                        list.Add(new Vector2Int(r, i));
+                    }
+            }
+
+        var lakeCells = new Dictionary<long, List<int>>();
+        for (int l = 0; l < Lakes.Length; l++)
+        {
+            var lake = Lakes[l];
+            float grow = lake.radius * 1.05f + Reach;
+            for (int x = Mathf.FloorToInt((lake.centre.x - grow) / Cell); x <= Mathf.FloorToInt((lake.centre.x + grow) / Cell); x++)
+                for (int z = Mathf.FloorToInt((lake.centre.y - grow) / Cell); z <= Mathf.FloorToInt((lake.centre.y + grow) / Cell); z++)
+                {
+                    long key = Key(x, z);
+                    if (!lakeCells.TryGetValue(key, out var list)) lakeCells[key] = list = new List<int>();
+                    list.Add(l);
+                }
+        }
+
+        grid = cells;
+        lakeGrid = lakeCells;
+        rivers = all.ToArray();
+    }
+
+    // Signed distance to one river's edge (negative inside), with its level and half width, at segment i.
+    static float Segment(River river, int i, float x, float z, out float level, out float half)
+    {
+        Vector3 a = river.path[i], b = river.path[i + 1];
+        float abx = b.x - a.x, abz = b.z - a.z;
+        float t = Mathf.Clamp01(((x - a.x) * abx + (z - a.z) * abz) / Mathf.Max(abx * abx + abz * abz, 0.0001f));
+        float dx = x - a.x - abx * t, dz = z - a.z - abz * t;
+        level = Mathf.Lerp(a.y, b.y, t);
+        half = Mathf.Lerp(river.half[i], river.half[i + 1], t);
+        return Mathf.Sqrt(dx * dx + dz * dz) - half;
+    }
+
+    struct Sum
+    {
+        public float edge, bed, ceiling, floor, depth;
+        public void Add(float e, float level, float d)
+        {
+            edge = Mathf.Min(edge, e);
+            if (e < 0f)
+            {
+                float b = level - d;
+                if (b < bed) { bed = b; depth = d; }
+            }
+            else if (e < Reach)
+            {
+                ceiling = Mathf.Min(ceiling, level + e * 0.4f);
+                floor = Mathf.Max(floor, level + Mathf.Min(e * 0.5f, 0.45f) - Mathf.Max(0f, e - 5f) * 0.4f);
+            }
+        }
+    }
+
+    static Sum Gather(float x, float z)
+    {
+        if (rivers == null) Make();
+        var sum = new Sum { edge = float.MaxValue, bed = float.MaxValue, ceiling = float.MaxValue, floor = float.MinValue, depth = 0f };
+        long key = Key(Mathf.FloorToInt(x / Cell), Mathf.FloorToInt(z / Cell));
+        if (lakeGrid.TryGetValue(key, out var lakes))
+            foreach (int l in lakes)
+            {
+                float e = Lakes[l].Edge(x, z);
+                // Depth is zero exactly at the shore, so there is no step where the ground meets the water.
+                sum.Add(e, Lakes[l].level, 6f * (1f - Mathf.Exp(Mathf.Min(e, 0f) / 25f)));
+            }
+        if (!grid.TryGetValue(key, out var segments)) return sum;
+        int current = -1;
+        float best = float.MaxValue, bestLevel = 0f, bestHalf = 1f;
+        foreach (var s in segments)
+        {
+            if (s.x != current)
+            {
+                if (current >= 0 && best < Reach)
+                {
+                    float u = Mathf.Clamp01(-best / bestHalf);
+                    sum.Add(best, bestLevel, (0.45f + bestHalf * 0.13f) * (1f - (1f - u) * (1f - u)));
+                }
+                current = s.x;
+                best = float.MaxValue;
+            }
+            float e = Segment(rivers[s.x], s.y, x, z, out float level, out float half);
+            if (e < best) { best = e; bestLevel = level; bestHalf = half; }
+        }
+        if (current >= 0 && best < Reach)
+        {
+            float u = Mathf.Clamp01(-best / bestHalf);
+            sum.Add(best, bestLevel, (0.45f + bestHalf * 0.13f) * (1f - (1f - u) * (1f - u)));
+        }
+        return sum;
+    }
+
+    // Distance to the nearest water edge: negative in the water, very large when none is near.
+    public static float Edge(float x, float z) { return Gather(x, z).edge; }
+
+    // Signed distance to the nearest river edge (negative inside a river).
+    public static float RiverEdge(float x, float z) { return EdgeBefore(int.MaxValue, x, z); }
+
+    // Signed distance to water edge and water depth (0 on land) for terrain shading.
+    public static void BedInfo(float x, float z, out float edge, out float depth)
+    {
+        var sum = Gather(x, z);
+        edge = sum.edge;
+        depth = sum.edge < 0f ? sum.depth : 0f;
+    }
+
+    // Distance to the nearest lake or spring pool shore only: negative in the water, very large when none is near.
+    public static float LakeEdge(float x, float z)
+    {
+        float best = float.MaxValue;
+        foreach (var lake in Lakes)
+        {
+            float e = lake.Edge(x, z);
+            if (e < best) best = e;
+        }
+        return best;
+    }
+
+    // Distance to the edge of the rivers that come before river number index in the list (a tributary asks about the
+    // river it joins): negative inside them, very large when none is near.
+    public static float EdgeBefore(int index, float x, float z)
+    {
+        if (rivers == null) Make();
+        float best = float.MaxValue;
+        long key = Key(Mathf.FloorToInt(x / Cell), Mathf.FloorToInt(z / Cell));
+        if (!grid.TryGetValue(key, out var segments)) return best;
+        foreach (var s in segments)
+        {
+            if (s.x >= index) continue;
+            float e = Segment(rivers[s.x], s.y, x, z, out float level, out float half);
+            if (e < best) best = e;
+        }
+        return best;
+    }
+
+    // The ground height once lakes and rivers are cut into (or built up against) the land.
+    public static float Carve(float x, float z, float land)
+    {
+        var sum = Gather(x, z);
+        if (sum.edge < 0f) return sum.bed;
+        if (sum.edge >= Reach) return land;
+        float h = Mathf.Max(Mathf.Min(land, sum.ceiling), sum.floor);
+        float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Reach * 0.5f, Reach, sum.edge));
+        return Mathf.Lerp(h, land, k);
+    }
+
+    // Is this spot inside a lake (deeper than margin metres from the shore)?
+    public static bool InLake(float x, float z, float margin)
+    {
+        foreach (var lake in Lakes)
+            if (lake.Edge(x, z) < -margin) return true;
+        return false;
+    }
+
+    // How far from the water's edge things of each Footprint rank must stay: trees (and their roots) well away.
+    public static float Margin(int rank)
+    {
+        switch (rank)
+        {
+            case 0: return 7f;     // trees
+            case 1: return 3.5f;   // logs, rocks, stumps
+            case 2: return 2.2f;   // shrubs
+            default: return 1.2f;  // small plants and litter
+        }
+    }
+}
