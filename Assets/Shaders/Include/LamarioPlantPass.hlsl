@@ -147,6 +147,15 @@ void LamForward(Varyings i, bool front : SV_IsFrontFace, out float4 color : SV_T
     // Leaves of a crown let less and duller light through than a single leaf held to the sun.
     c *= vary; through *= vary * float3(0.74, 0.86, 0.80) * (_Crown.y > 0.0 && _Look.z >= 0.0 ? float3(0.80, 0.70, 0.90) : 1.0);
     c = max(lerp(dot(c, float3(0.2126, 0.7152, 0.0722)).xxx, c, _Look.y), 0.0);
+    if (_Crown.y > 0.0 && _Look.z >= 0.0)
+    {
+        // Within one crown no two sprays are the same green either: some hang in the light and have thickened and darkened, some
+        // are young and pale, a few have yellowed or browned. Without this a crown is one flat colour, which reads as a card.
+        float cl = LamNoise(p.xz * 1.7 + p.y * 1.3 + pivot.xz * 0.37), hue = LamNoise(p.xz * 0.6 - p.y * 0.9 + 17.0);
+        c *= lerp(0.80, 1.14, cl) * lerp(float3(1.05, 1.0, 0.88), float3(0.93, 1.0, 1.07), hue);
+        float sick = smoothstep(0.78, 0.92, LamNoise(p.xz * 3.1 + p.y * 2.7 + pivot.zx * 0.21 + 5.0));
+        c = lerp(c, dot(c, float3(0.30, 0.59, 0.11)) * float3(1.45, 1.10, 0.42), sick * 0.50);
+    }
 
     if (_Moss > 0.0)
     {
@@ -177,8 +186,9 @@ void LamForward(Varyings i, bool front : SV_IsFrontFace, out float4 color : SV_T
     {
         // Leaves deep inside a crown see little sky. _Crown: x = height of its middle (m), y = its radius (m), z = half height (m)
         float3 q = (p - pivot - float3(0, _Crown.x, 0)) / _Crown.yzy;
-        float deep = smoothstep(0.25, 1.0, length(q));
-        ao *= lerp(_LamSkylightOn > 0.5 ? 0.85 : 0.50, 1.0, deep) * (_LamSkylightOn > 0.5 ? 1.0 : lerp(0.75, 1.0, saturate(q.y * 0.5 + 0.5)));
+        // The sky grid is metres coarse, so it cannot darken the inside of one crown by itself: real crowns are close to black at their heart.
+        float deep = smoothstep(0.20, 1.0, length(q));
+        ao *= lerp(_LamSkylightOn > 0.5 ? 0.52 : 0.38, 1.0, deep) * (_LamSkylightOn > 0.5 ? 1.0 : lerp(0.75, 1.0, saturate(q.y * 0.5 + 0.5)));
     }
     if (_LamSkylightOn < 0.5) ao *= lerp(1.0, 0.78, world.r * saturate(1.0 - above * 0.12));
 

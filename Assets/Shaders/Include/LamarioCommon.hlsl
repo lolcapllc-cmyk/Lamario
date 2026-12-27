@@ -229,8 +229,10 @@ float3 LamHaze(float3 color, float3 positionWS)
     // Moist air between the trees, thickest while the sun is low: the next row of trunks is a little paler than this one. Its drops are
     // large, so it is white, not blue, and it takes its light from all around.
     // It lies on the land and climbs the hills with it: measured from the ground at both ends of the view, never from the height of the eye.
+    // Half as thick as before: on a clear morning the next row of trunks is only a shade paler, and a white veil over every
+    // shadow is what makes a picture look milky and rendered.
     float2 lift = _LamMeadowInfo.x > 0.5 ? max(float2(_WorldSpaceCameraPos.y - LamMeadowHeight(_WorldSpaceCameraPos.xz), positionWS.y - LamMeadowHeight(positionWS.xz)), 0.0) : float2(1.6, max(v.y, 0.0));
-    float moist = 1.0 - exp(-(1.0 - exp(-max(dist - 12.0, 0.0) / 210.0)) * 210.0 * lerp(0.00022, 0.00058, saturate(1.0 - _MainLightPosition.y * 1.7)) * (exp(-lift.x * 0.06) + exp(-lift.y * 0.06)) * 0.5
+    float moist = 1.0 - exp(-(1.0 - exp(-max(dist - 12.0, 0.0) / 210.0)) * 210.0 * lerp(0.00010, 0.00030, saturate(1.0 - _MainLightPosition.y * 1.7)) * (exp(-lift.x * 0.06) + exp(-lift.y * 0.06)) * 0.5
         * LamDrift(_WorldSpaceCameraPos + v * 0.45));      // it lies in banks, never as a sheet
     float3 round_ = LamLowSky(float3(dir.x, 0.0, dir.z), 0.12);
     round_ = lerp(dot(round_, float3(0.2126, 0.7152, 0.0722)) * float3(1.02, 1.0, 0.93), round_, 0.25) * lerp(1.0, 0.17, _LamarioEyeShade * exp(-dist * 0.006));

@@ -159,5 +159,38 @@ Shader "Lamario/Undergrowth"
             half4 None(Varyings i) : SV_Target { Cut(i.uv, false); return 0; }
             ENDHLSL
         }
+        // Ferns and herbs in the depth and normal pictures, so the screen-space shade darkens the ground under every frond.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Grow
+            #pragma fragment Depth
+            half Depth(Varyings i) : SV_Target { Cut(i.uv, false); return i.positionCS.z; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            HLSLPROGRAM
+            #pragma vertex Grow
+            #pragma fragment Normals
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            half4 Normals(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                Cut(i.uv, false);
+                float3 n = normalize(i.normalWS) * (front ? 1.0 : -1.0);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float2 oct = saturate(PackNormalOctQuadEncode(n) * 0.5 + 0.5);
+                return half4(PackFloat2To888(oct), 0.0);
+                #else
+                return half4(n, 0.0);
+                #endif
+            }
+            ENDHLSL
+        }
     }
 }

@@ -41720,7 +41720,7 @@ MonoBehaviour:
   mapSize: 2000
   editorHour: 7.2
   sun: {fileID: 410087040}
-  openExposure: 0.72
+  openExposure: 1.05
   shadeExposure: 2.9
 --- !u!4 &326784056
 Transform:

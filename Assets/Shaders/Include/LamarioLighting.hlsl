@@ -37,7 +37,7 @@ float3 LamSkyLight(float4 sky, float3 n)
     // Sunlit grass and leaves all round throw warm green light back up into the shade.
     above += _MainLightColor.rgb * saturate(_MainLightPosition.y) * float3(0.052, 0.050, 0.018) * (1.0 - 0.6 * n.y);
     // While the sun is low the open sky does more of the lighting than people remember: shade out of doors is never black.
-    above *= lerp(1.0, lerp(1.32, 1.10, saturate(_MainLightPosition.y * 1.4)), smoothstep(0.25, 0.46, sky.x));
+    above *= lerp(1.0, lerp(1.12, 1.0, saturate(_MainLightPosition.y * 1.4)), smoothstep(0.25, 0.46, sky.x));
     return above * open + SampleSH(float3(0, -1, 0)) * (1.0 - whole) * min(sky.x * 2.0, 1.0) 
         // Sun and sky that struck the leaves overhead and were passed on from leaf to leaf: mostly yellow-green gets through.
         + (SampleSH(float3(0, 1, 0)) + _MainLightColor.rgb * saturate(_MainLightPosition.y) * 0.32) * saturate(whole * 0.8 + 0.2 - open) * float3(0.150, 0.160, 0.066);
@@ -124,16 +124,18 @@ float LamSunShadow(float3 p, float3 n, float3 L, float canopy)
 }
 
 // Nothing outdoors has one colour: every hand's breadth has aged, dried, bleached or grown over differently. Three sizes of patches:
-// a stride, a hand, a thumb. The small ones fade before they are finer than a pixel.
+// a stride, a hand, a thumb. Kept gentle: scanned colour is already real colour, and strong noise on top of it read as speckle,
+// the commonest sign of a rendered picture. The thumb-sized patches are only seen up close.
 float3 LamAged(float3 c, float3 p)
 {
-    float far01 = saturate(distance(p, _WorldSpaceCameraPos) * 0.045 - 0.35);
-    float2 a = p.xz * 0.47 + p.y * float2(0.31, -0.27), b = p.xz * 2.9 + p.y * float2(1.7, -2.1), d = p.xz * 15.0 + p.y * float2(11.0, -9.0);
-    float dry = (LamNoise(a) - 0.5) * 1.1 + (LamNoise(b + 7.0) - 0.5) * 1.0 + (LamNoise(d + 3.0) - 0.5) * 0.9 * (1.0 - far01);
-    float pale = (LamNoise(a * 1.7 + 19.0) - 0.5) * 0.7 + (LamNoise(b * 1.3 + 31.0) - 0.5) * 0.8 + (LamNoise(d * 0.8 + 13.0) - 0.5) * 0.7 * (1.0 - far01);
-    c *= exp2(dry * float3(0.40, 0.06, -0.52) + pale * 0.85);
+    float d = distance(p, _WorldSpaceCameraPos);
+    float near = saturate(1.6 - d * 0.32), mid = saturate(2.2 - d * 0.045);
+    float2 a = p.xz * 0.47 + p.y * float2(0.31, -0.27), b = p.xz * 2.9 + p.y * float2(1.7, -2.1), e = p.xz * 15.0 + p.y * float2(11.0, -9.0);
+    float dry = (LamNoise(a) - 0.5) * 0.55 + (LamNoise(b + 7.0) - 0.5) * 0.40 * mid + (LamNoise(e + 3.0) - 0.5) * 0.30 * near;
+    float pale = (LamNoise(a * 1.7 + 19.0) - 0.5) * 0.36 + (LamNoise(b * 1.3 + 31.0) - 0.5) * 0.30 * mid + (LamNoise(e * 0.8 + 13.0) - 0.5) * 0.22 * near;
+    c *= exp2(dry * float3(0.30, 0.05, -0.38) + pale * 0.55);
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-    return max(lerp(grey.xxx, c, 1.0 + 0.30 * dry - 0.25 * pale), 0.0);
+    return max(lerp(grey.xxx, c, 1.0 + 0.12 * dry - 0.10 * pale), 0.0);
 }
 
 float3 LamShade(LamSurface s, float3 positionWS, float4 positionCS)
@@ -156,9 +158,10 @@ float3 LamShade(LamSurface s, float3 positionWS, float4 positionCS)
     BRDFData brdf;
     InitializeBRDFData(m, brdf);
     AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, m);
-    // The screen-space effect can reach pure black in a corner. Outdoors light always bounces in from somewhere.
-    ao.indirectAmbientOcclusion = max(ao.indirectAmbientOcclusion, 0.45 * s.occlusion);
-    ao.directAmbientOcclusion = max(ao.directAmbientOcclusion, 0.85);
+    // The screen-space effect can reach pure black in a corner. Outdoors light always bounces in from somewhere, but far less than
+    // the old floor allowed: photographs of woods keep deep, nearly black pockets under roots, stones and inside crowns.
+    ao.indirectAmbientOcclusion = max(ao.indirectAmbientOcclusion, 0.22 * s.occlusion);
+    ao.directAmbientOcclusion = max(ao.directAmbientOcclusion, 0.72);
     float3 V = inputData.viewDirectionWS;
 
     Light sun = GetMainLight();

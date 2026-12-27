@@ -114,7 +114,7 @@ Shader "Lamario/Meadow"
             o.color = col;
             // ---- light, worked out here and not per pixel: a blade is a pixel wide
             float deep = saturate((p.y - foot.y) / max(tall * 0.75, 0.04));
-            o.light.y = lerp(lerp(0.36, 0.66, melt), lerp(1.0, 0.88, melt), deep * (0.45 + 0.55 * deep)) * lerp(1.0, lerp(0.58, 1.16, smoothstep(0.28, 0.62, tuft)), 0.35 + 0.65 * melt) * lerp(1.0, 0.62, LamWorldMap(xz).r); if (dist < 60.0) { float by = LamMeadowFoot(xz); by *= by; o.light.y *= lerp(1.0, 0.42, by * by); }
+            o.light.y = lerp(lerp(0.22, 0.52, melt), lerp(1.0, 0.88, melt), deep * (0.45 + 0.55 * deep)) * lerp(1.0, lerp(0.58, 1.16, smoothstep(0.28, 0.62, tuft)), 0.35 + 0.65 * melt) * lerp(1.0, 0.62, LamWorldMap(xz).r); if (dist < 60.0) { float by = LamMeadowFoot(xz); by *= by; o.light.y *= lerp(1.0, 0.42, by * by); }
             float sun = 1.0;
             #if !defined(LAM_CASTER)
             float4 sc = TransformWorldToShadowCoord(p + float3(0, 0.05, 0));
@@ -145,6 +145,7 @@ Shader "Lamario/Meadow"
             #pragma fragment Shade
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             float4 Shade(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS), n = normalize(i.normalWS);
@@ -162,7 +163,10 @@ Shader "Lamario/Meadow"
                 float3 lum = c * float3(1.12, 1.04, 0.62);                    // light that has gone through a leaf is yellower
                 o += lum * light * i.light.z * through * behind * behind * 0.85;
                 float3 leafy = lerp(1.0, float3(0.72, 0.68, 0.45), LamWorldMap(i.positionWS.xz).r);
-                o += c * (SampleSH(soft) * float3(1.10, 1.0, 0.66) * lerp(1.42, 1.12, saturate(L.y * 1.4)) + sun.color * saturate(L.y) * float3(0.060, 0.058, 0.022)) * i.light.y * leafy;      // the sky, and what sunlit blades throw at each other
+                // Contact shade from the screen: the gaps between tussocks, the grass at the foot of a trunk or stone.
+                AmbientOcclusionFactor ssao = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS));
+                leafy *= lerp(1.0, ssao.indirectAmbientOcclusion, 0.85); o *= lerp(1.0, ssao.directAmbientOcclusion, 0.5);
+                o += c * (SampleSH(soft) * float3(1.10, 1.0, 0.66) * lerp(1.12, 1.0, saturate(L.y * 1.4)) + sun.color * saturate(L.y) * float3(0.060, 0.058, 0.022)) * i.light.y * leafy;      // the sky, and what sunlit blades throw at each other
                 float3 H = normalize(L + V); float nh = saturate(dot(normalize(n + float3(0, 0.35, 0)), H)), gloss = lerp(28.0, 90.0, wet);
                 o += light * pow(nh, gloss) * (gloss + 8.0) / 25.0 * 0.035 * i.light.w * lerp(1.0, 2.2, wet) * (0.3 + pow(1.0 - saturate(dot(H, V)), 5.0) * 6.0);
                 return float4(LamHaze(o, i.positionWS), 1);
@@ -182,6 +186,39 @@ Shader "Lamario/Meadow"
             float3 _LightDirection;
             Varyings Cast(Attributes v) { Varyings o = Grow(v); if (o.positionCS.w == o.positionCS.w) o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(o.positionWS, _LightDirection, _LightDirection))); return o; }
             half4 None(Varyings i) : SV_Target { return 0; }
+            ENDHLSL
+        }
+        // The blades in the depth and normal pictures too: without them screen-space shade, the lens and the haze took every blade
+        // for the ground behind it, so grass never darkened the soil it stands in and was blurred as if it were metres away.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Grow
+            #pragma fragment Depth
+            half Depth(Varyings i) : SV_Target { return i.positionCS.z; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            HLSLPROGRAM
+            #pragma vertex Grow
+            #pragma fragment Normals
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            half4 Normals(Varyings i) : SV_Target
+            {
+                float3 n = normalize(i.normalWS);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float2 oct = saturate(PackNormalOctQuadEncode(n) * 0.5 + 0.5);
+                return half4(PackFloat2To888(oct), 0.0);
+                #else
+                return half4(n, 0.0);
+                #endif
+            }
             ENDHLSL
         }
     }

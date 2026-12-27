@@ -38,7 +38,7 @@ Shader "Hidden/Lamario/Shafts"
                     float f = (k + dither) / N, t = len * f * (0.35 + 0.65 * f), ds = len * (0.35 + 1.3 * f) / N; float3 p = eye + dir * t;
                     float3 map = LamWorldMap(p.xz); float above = max(p.y - (_LamMeadowInfo.x > 0.5 ? LamMeadowHeight(p.xz) : p.y), 0.0);
                     // Air under leaves is moist and full of pollen; mist hangs low, thickest by the water and when the sun is low.
-                    float dens = 0.0011 + 0.0030 * map.r * exp(-above * 0.05) + (0.0030 * low + 0.0040 * _LamarioWeatherWetness) * exp(-above * 0.22) * lerp(0.35, 1.0, saturate(1.0 - map.g * 0.03));
+                    float dens = 0.0005 + 0.0026 * map.r * exp(-above * 0.05) + (0.0030 * low + 0.0040 * _LamarioWeatherWetness) * exp(-above * 0.22) * lerp(0.35, 1.0, saturate(1.0 - map.g * 0.03));
                     dens *= LamDrift(p) * 0.85;
                     float4 sc = TransformWorldToShadowCoord(p); float s = 1.0;
                     #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
@@ -46,7 +46,7 @@ Shader "Hidden/Lamario/Shafts"
                     #endif
                     thick += dens * ds; sum += s * dens * ds * exp(-thick);
                 }
-                float3 o = sun.color * sun.distanceAttenuation * phase * sum * 1.9 * saturate(sun.direction.y * 12.0 + 0.3) * lerp(1.0, float3(1.0, 0.93, 0.80), 0.7);
+                float3 o = sun.color * sun.distanceAttenuation * phase * sum * 1.45 * saturate(sun.direction.y * 12.0 + 0.3) * lerp(1.0, float3(1.0, 0.93, 0.80), 0.7);
                 return float4(LamRoll(o), 1);
             }
             ENDHLSL

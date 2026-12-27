@@ -192,7 +192,8 @@ public static class LamarioSky
 
         RenderSettings.ambientMode = AmbientMode.Skybox;
         if (mirror == null || !Application.isPlaying) RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
-        RenderSettings.ambientIntensity = 1.6f;     // the sky, plus what sunlit ground and leaves throw back into the shade
+        RenderSettings.ambientIntensity = 1.25f;    // the sky, plus what sunlit ground and leaves throw back into the shade (1.6 lit the
+                                                    // shade so much that sun and shadow lay only a stop apart: flat, milky, rendered)
         RenderSettings.reflectionIntensity = 1f;
         // Ambient light and the mirrored sky are photographed from the sky itself, only when it has visibly changed.
         float clock = Time.realtimeSinceStartup;

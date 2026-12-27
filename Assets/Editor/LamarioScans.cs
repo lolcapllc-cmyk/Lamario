@@ -142,7 +142,7 @@ public static class LamarioScans
 
     static Material Surface(string scan, string dir, string stem, string diff, string normal, string rough, string alpha)
     {
-        bool big = Cliffs.Contains(scan); int size = big ? 4096 : 2048;
+        bool big = Cliffs.Contains(scan); int size = 4096;      // full scan resolution for everything seen up close: 2048 smeared bark, wood and stone at a metre
         string colour = dir + "/" + stem + (alpha != null || diff.EndsWith(".png") ? "_Color.png" : "_Color.jpg"), bump = dir + "/" + stem + "_Normal" + Path.GetExtension(normal), smooth = dir + "/" + stem + "_Smooth.png";
         bool cut = alpha != null;
         if (!File.Exists(colour))

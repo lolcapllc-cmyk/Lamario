@@ -69,7 +69,7 @@ public static class LamarioLook
     /// <summary>For the other builders: puts materials, trees and lighting back after they have rebuilt part of the scene.</summary>
     public static void Reapply() { Apply(); }
     /// <summary>Only the picture: render settings, film curve, beams of light.</summary>
-    public static void Picture() { log.Clear(); EditorSceneManager.OpenScene(ScenePath); Pipeline(); var world = UnityEngine.Object.FindAnyObjectByType<LamarioWorldData>(); world.openExposure = 0.72f; world.shadeExposure = 1.7f; world.editorHour = 7.2f; var hills = UnityEngine.Object.FindAnyObjectByType<HillScatter>(); foreach (var l in hills.layers) if (Has(l.name, "fern", "nettle", "periwinkle", "celandine", "wood grass", "weeds", "bushes")) l.maxSlope = Mathf.Min(l.maxSlope, 0.68f); EditorUtility.SetDirty(hills); var clock = UnityEngine.Object.FindAnyObjectByType<LamarioWeatherDirector>(); clock.timeOfDay = 7.2f; EditorUtility.SetDirty(clock); EditorUtility.SetDirty(world); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); AssetDatabase.SaveAssets(); Debug.Log("LAMARIO: picture set\n" + log); }
+    public static void Picture() { log.Clear(); EditorSceneManager.OpenScene(ScenePath); Pipeline(); var world = UnityEngine.Object.FindAnyObjectByType<LamarioWorldData>(); world.openExposure = 1.05f; world.shadeExposure = 1.7f; world.editorHour = 7.2f; var hills = UnityEngine.Object.FindAnyObjectByType<HillScatter>(); foreach (var l in hills.layers) if (Has(l.name, "fern", "nettle", "periwinkle", "celandine", "wood grass", "weeds", "bushes")) l.maxSlope = Mathf.Min(l.maxSlope, 0.68f); EditorUtility.SetDirty(hills); var clock = UnityEngine.Object.FindAnyObjectByType<LamarioWeatherDirector>(); clock.timeOfDay = 7.2f; EditorUtility.SetDirty(clock); EditorUtility.SetDirty(world); EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene()); EditorSceneManager.SaveOpenScenes(); AssetDatabase.SaveAssets(); Debug.Log("LAMARIO: picture set\n" + log); }
 
     /// <summary>Only the wood of the trees again, after a change to LamarioReduce or LamarioTrees.</summary>
     public static void Rewood()
@@ -142,9 +142,9 @@ public static class LamarioLook
             var s = new SerializedObject(sub);
             Set(s, "m_Settings.AOMethod", 1);          // a fixed pattern: the default one is reshuffled every frame, which flickers
             Set(s, "m_Settings.Downsample", false);
-            Set(s, "m_Settings.Intensity", 0.9f);
-            Set(s, "m_Settings.Radius", 0.55f);
-            Set(s, "m_Settings.DirectLightingStrength", 0.12f);
+            Set(s, "m_Settings.Intensity", 1.1f);
+            Set(s, "m_Settings.Radius", 0.5f);
+            Set(s, "m_Settings.DirectLightingStrength", 0.2f);
             Set(s, "m_Settings.Falloff", 120f);
             s.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -157,8 +157,8 @@ public static class LamarioLook
             c.active = true;
             return c;
         }
-        var tone = Get<Tonemapping>(); tone.mode.Override(TonemappingMode.Neutral);
-        var bloom = Get<Bloom>(); bloom.threshold.Override(0.85f); bloom.intensity.Override(0.24f); bloom.scatter.Override(0.70f); bloom.clamp.Override(60f); bloom.highQualityFiltering.Override(true);
+        var tone = Get<Tonemapping>(); tone.mode.Override(TonemappingMode.ACES);      // a film-like toe: shade goes properly dark, as in a photograph
+        var bloom = Get<Bloom>(); bloom.threshold.Override(1.0f); bloom.intensity.Override(0.12f); bloom.scatter.Override(0.70f); bloom.clamp.Override(60f); bloom.highQualityFiltering.Override(true);
         // Film and sensors see leaves olive, not emerald; the greens of the scans are calmed as one.
         var curves = Get<ColorCurves>();
         TextureCurve Hue(params Keyframe[] keys) { for (int i = 0; i < keys.Length; i++) { keys[i].inTangent = 0f; keys[i].outTangent = 0f; } return new TextureCurve(keys, 0.5f, true, new Vector2(0f, 1f)); }
@@ -174,10 +174,10 @@ public static class LamarioLook
             data.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(renderer);
         }
         var white = Get<WhiteBalance>(); white.temperature.Override(0f); white.tint.Override(0f);
-        var grade = Get<ColorAdjustments>(); grade.postExposure.Override(0.55f); grade.contrast.Override(31f); grade.saturation.Override(-13f); grade.colorFilter.Override(Color.white);
+        var grade = Get<ColorAdjustments>(); grade.postExposure.Override(0.9f); grade.contrast.Override(0f); grade.saturation.Override(-6f);      // the film curve gives the contrast; no grading on top grade.colorFilter.Override(Color.white);
         // What every lens and sensor adds: corners a little darker, a breath of grain in the shadows.
-        var corner = Get<Vignette>(); corner.intensity.Override(0.20f); corner.smoothness.Override(0.55f); corner.color.Override(Color.black);
-        var grain = Get<FilmGrain>(); grain.type.Override(FilmGrainLookup.Thin1); grain.intensity.Override(0.16f); grain.response.Override(0.75f);
+        var corner = Get<Vignette>(); corner.intensity.Override(0.16f); corner.smoothness.Override(0.55f); corner.color.Override(Color.black);
+        var grain = Get<FilmGrain>(); grain.type.Override(FilmGrainLookup.Thin1); grain.intensity.Override(0.12f); grain.response.Override(0.8f);
         EditorUtility.SetDirty(profile);
     }
     /// <summary>Only the camera: glare, film curve, corners, grain.</summary>
@@ -211,8 +211,8 @@ public static class LamarioLook
     {
         foreach (var layer in Layers.Concat(Scans))
         {
-            Import("Assets/Ground/Textures/" + layer + "_CH.png", true, false, 2048, TextureImporterFormat.BC7, 8);
-            Import("Assets/Ground/Textures/" + layer + "_NOS.png", false, false, 2048, TextureImporterFormat.BC7, 8);
+            Import("Assets/Ground/Textures/" + layer + "_CH.png", true, false, 4096, TextureImporterFormat.BC7, 8);
+            Import("Assets/Ground/Textures/" + layer + "_NOS.png", false, false, 4096, TextureImporterFormat.BC7, 8);
         }
         Import("Assets/Ground/Textures/Wall_CH.png", true, false, 4096, TextureImporterFormat.BC7, 8);
         Import("Assets/Ground/Textures/Wall_NOS.png", false, false, 4096, TextureImporterFormat.BC7, 8);
@@ -224,8 +224,8 @@ public static class LamarioLook
     static void FallenLeaves()
     {
         const string dir = "Assets/Ground/";
-        Import(dir + "Textures/FallenLeaves_Color.png", true, false, 2048, TextureImporterFormat.BC7, 4);
-        Import(dir + "Textures/FallenLeaves_Normal.png", false, true, 2048, TextureImporterFormat.BC5, 4);
+        Import(dir + "Textures/FallenLeaves_Color.png", true, false, 4096, TextureImporterFormat.BC7, 4);
+        Import(dir + "Textures/FallenLeaves_Normal.png", false, true, 4096, TextureImporterFormat.BC5, 4);
         var material = AssetDatabase.LoadAssetAtPath<Material>(dir + "FallenLeaves.mat");
         if (material == null) AssetDatabase.CreateAsset(material = new Material(Find("Lamario/Plant")), dir + "FallenLeaves.mat");
         var colour = Load<Texture2D>(dir + "Textures/FallenLeaves_Color.png");
@@ -788,7 +788,7 @@ public static class LamarioLook
         world.sun = sun;
         world.worldMap = BakeMap();
         world.cloudNoise = AssetDatabase.LoadAssetAtPath<Texture3D>(CloudPath);
-        world.openExposure = 0.72f; world.shadeExposure = 1.7f;
+        world.openExposure = 1.05f; world.shadeExposure = 1.7f;
         world.builtInShaders = new[] { Find("Hidden/Lamario/SkyView"), Find("Hidden/Lamario/Clouds") };
         EditorUtility.SetDirty(world);
 
