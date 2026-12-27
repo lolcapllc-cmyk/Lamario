@@ -4,6 +4,21 @@ Reverse-chronological record of all meaningful changes made by the AI team.
 
 ---
 
+## 2026-12-27 — Photoreal round 1: real shade, film curve, grass in the depth pass, no black collars (Claude, branch `photoreal-round1`)
+- **Why:** both audits (Lamario audit and path to photorealism; Lamario Photorealism Spec) and Google Lens agree the pictures read as renders. The biggest cause that code can fix: shade lit far too evenly (sky light x1.6, a x1.32 low-sun boost, ambient-occlusion floors of 45 %, a white mist between trees), then graded with contrast +31 on a straight Neutral curve. Darkest 1 % of pixels sat at 10-13 % grey; photographs of woods go nearly black there.
+- **Light (`LamarioLighting.hlsl`, `LamarioSky.cs`):** sky light 1.6 -> 1.25, low-sun boost 1.32 -> 1.12, AO floors 0.45/0.85 -> 0.22/0.72. `LamAged` colour noise about half as strong and its fine octave only within ~3 m (speckle).
+- **Air (`LamarioCommon.hlsl`, `LamarioShafts.shader`):** moist haze between trunks halved; light-shaft base density 0.0011 -> 0.0005, strength 1.9 -> 1.45.
+- **Leaves (`LamarioPlantPass.hlsl`):** colour varies spray by spray inside each crown, a few yellowed leaves; crown hearts 0.85 -> 0.52 of the sky.
+- **Grass and ferns (`Meadow.shader`, `Undergrowth.shader`):** new DepthOnly and DepthNormals passes, so SSAO, the lens blur and the haze see every blade (before, they took grass for the ground behind it); meadow grass now takes SSAO; its sky boost 1.42 -> 1.12, blade feet darker.
+- **Trunk feet (`LamarioBarkPass.hlsl`, `LamarioPlantPass.hlsl`, `LamarioGroundPass.hlsl`, `Meadow.shader`):** the near-black soil collar (0.088 albedo, occlusion x0.55) and the dark painted disc on the ground are replaced by litter-coloured soil that keeps the bark grain; SSAO gives the contact.
+- **Camera (`LamarioPhotoreal.cs` new, `LamarioLook.cs`, scene):** ACES instead of Neutral, contrast 31 -> 0, saturation -13 -> -6, bloom 0.24 -> 0.12, vignette 0.20 -> 0.16, grain 0.16 -> 0.12; open-ground exposure 0.72 -> 1.05 so mid-tones stay where they were; SSAO 1.1 / 0.5 m / direct 0.2. `LamarioPhotoreal` applies the profile and SSAO values once per machine when the project opens (the .asset files are in LFS, which this session could not push), and from Tools > Lamario > Apply Photoreal Camera. `LamarioLook.Pipeline` writes the same values.
+- **Lens (`LamarioShafts.shader`):** about one pixel of lateral colour at the corners.
+- **Hills (`HillScatter.cs`):** rocks, logs, stumps, shrubs drawn until ~5 px tall, up to 280 m (was 8 px / 170 m).
+- **Textures:** 124 textures whose source is above 2K now import at 4096 (ground layers, scans, bark, Pack2); `LamarioLook` and `LamarioScans` ask for 4096 too.
+- **Test tool (`LamarioCapture.cs`):** Tools > Lamario > Capture 6 Random Spots photographs six random places over the map from the editor, to Captures/Random_<time>.
+- **Checks:** every pass of every shader compiled with glslang against URP 17.6 (456 stages, 0 failed; LamarioPlant's instanced variants could not be checked by that tool); changed C# files parse with Roslyn. **Not verified:** Unity compile, any picture, frame time. Nobody has seen this round in Unity yet.
+- **Undo:** `git checkout hdrp-photoreal-overhaul` (nothing on it was changed).
+
 ## 2026-12-24 — Trunks stand still, home-made fallen trees gone, greener land (Claude Code)
 - **Trunks:** wind bent anything far from the foot of the tree, so leaning and thick trunks swayed. Now measured from the real stem (`LamarioWind.hlsl`). Calculated in the strongest gust: 20 of 34 kinds moved, up to 15 cm; now none.
 - **Fallen trees:** modelled ones removed; photoscanned dead trunks instead. 170 garden shrubs and sedges and 52 pale round bushes switched off in the scene.

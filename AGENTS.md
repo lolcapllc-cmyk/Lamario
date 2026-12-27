@@ -6,9 +6,9 @@ Development is powered by a **2-AI autonomous system**: **Antigravity** (Lead Ar
 ## Shared Directories
 
 - **Project Root (Read/Write):** `C:\Users\schum\Lamario`
-- **External Asset Library (STRICTLY READ-ONLY):** `D:\Downloads\FILES FOR VEGETATION (FOR CLAUDE)`
+- **External Asset Library (STRICTLY READ-ONLY):** `D:\Downloads\3D Assets & Models\Environment & Vegetation`
   - Inspect and copy/import assets into `Assets/` inside Lamario only when needed.
-  - **NEVER** modify, rename, move, or delete anything inside `D:\Downloads\FILES FOR VEGETATION (FOR CLAUDE)`, and never duplicate the entire folder into `Assets/`.
+  - **NEVER** modify, rename, move, or delete anything inside `D:\Downloads\3D Assets & Models\Environment & Vegetation`, and never duplicate the entire folder into `Assets/`.
 
 ## Mandatory Pre-Work Protocol
 
